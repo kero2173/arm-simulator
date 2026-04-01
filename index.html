@@ -1,0 +1,1698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARM Instruction Study Tool</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2f;
+      --panel-2: #17213b;
+      --panel-3: #1d2a4b;
+      --text: #e8ecf8;
+      --muted: #9aa7c7;
+      --border: rgba(255,255,255,0.08);
+      --accent: #7aa2ff;
+      --accent-2: #53d1c8;
+      --danger: #ff6b81;
+      --warn: #ffca6b;
+      --success: #6ee7a8;
+      --shadow: 0 18px 40px rgba(0,0,0,0.28);
+      --radius: 18px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: radial-gradient(circle at top, #101935 0%, var(--bg) 48%); color: var(--text); font-family: var(--sans); }
+    body { min-height: 100vh; }
+
+    .app {
+      width: min(1500px, calc(100% - 24px));
+      margin: 18px auto 32px;
+    }
+
+    .hero {
+      padding: 24px;
+      background: linear-gradient(180deg, rgba(122,162,255,0.12), rgba(83,209,200,0.06));
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .title {
+      margin: 0 0 10px;
+      font-size: clamp(1.8rem, 2.5vw, 3rem);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+      max-width: 70ch;
+    }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .stat {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .stat strong { display: block; font-size: 1.1rem; }
+    .stat span { color: var(--muted); font-size: 0.95rem; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 460px) 1fr;
+      gap: 18px;
+      margin-top: 18px;
+    }
+
+    .stack {
+      display: grid;
+      gap: 18px;
+      align-content: start;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.015));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .card h2, .card h3 {
+      margin: 0 0 12px;
+      letter-spacing: -0.02em;
+    }
+
+    .card p.note, .muted {
+      color: var(--muted);
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .controls-grid.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .controls-grid.cols-4 {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .field {
+      display: grid;
+      gap: 7px;
+      align-content: start;
+    }
+
+    label {
+      font-size: 0.9rem;
+      color: var(--muted);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    input, select, textarea, button {
+      font: inherit;
+    }
+
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 14px;
+      padding: 12px 14px;
+      outline: none;
+      transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+    }
+
+    textarea {
+      min-height: 86px;
+      resize: vertical;
+      font-family: var(--mono);
+      line-height: 1.45;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+      background: #10182d;
+    }
+
+    .inline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .pill-toggle {
+      display: inline-flex;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .pill-toggle button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .pill-toggle button.active {
+      background: linear-gradient(180deg, rgba(122,162,255,0.26), rgba(122,162,255,0.14));
+      color: var(--text);
+    }
+
+    .checkrow {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .check {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 12px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    button.action {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 16px;
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--bg);
+      background: linear-gradient(180deg, #a5bdff, #7aa2ff);
+      box-shadow: 0 10px 20px rgba(122,162,255,0.24);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    }
+
+    button.action.secondary {
+      background: linear-gradient(180deg, #95efe6, #53d1c8);
+      box-shadow: 0 10px 20px rgba(83,209,200,0.22);
+    }
+
+    button.ghost {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      cursor: pointer;
+      color: var(--text);
+      background: rgba(255,255,255,0.03);
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button.action:hover { filter: brightness(1.05); }
+    button.ghost:hover { border-color: rgba(255,255,255,0.18); background: rgba(255,255,255,0.05); }
+
+    .flags {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .flag {
+      min-width: 78px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      display: grid;
+      gap: 4px;
+      text-align: center;
+    }
+
+    .flag strong { font-size: 1.2rem; }
+    .flag small { color: var(--muted); }
+    .flag.on {
+      background: linear-gradient(180deg, rgba(110,231,168,0.18), rgba(110,231,168,0.08));
+      border-color: rgba(110,231,168,0.35);
+    }
+
+    .flag.changed {
+      outline: 2px solid rgba(255,202,107,0.4);
+      outline-offset: 1px;
+    }
+
+    .message {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03);
+      line-height: 1.5;
+    }
+
+    .message.error {
+      background: rgba(255,107,129,0.08);
+      border-color: rgba(255,107,129,0.28);
+      color: #ffd9df;
+    }
+
+    .message.success {
+      background: rgba(110,231,168,0.08);
+      border-color: rgba(110,231,168,0.25);
+      color: #ddffef;
+    }
+
+    .results {
+      display: grid;
+      gap: 18px;
+      align-content: start;
+    }
+
+    .result-hero {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 18px;
+    }
+
+    .mono { font-family: var(--mono); }
+    .instruction-box {
+      background: #0f172b;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      font-family: var(--mono);
+      font-size: 1.05rem;
+      overflow-x: auto;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .metric .label {
+      display: block;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-bottom: 8px;
+    }
+
+    .metric .value {
+      font-family: var(--mono);
+      font-size: 1rem;
+      word-break: break-word;
+    }
+
+    .binary-box {
+      padding: 14px;
+      background: var(--panel);
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      line-height: 1.8;
+      word-break: break-word;
+    }
+
+    .registers-wrap {
+      overflow: auto;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 700px;
+      background: rgba(9,14,29,0.5);
+    }
+
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      text-align: left;
+      font-size: 0.95rem;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #111a31;
+      z-index: 1;
+      color: #cad3ed;
+    }
+
+    tr.changed-row {
+      background: rgba(122,162,255,0.08);
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+      padding: 7px 10px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .steps {
+      display: grid;
+      gap: 10px;
+    }
+
+    .step {
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      line-height: 1.6;
+    }
+
+    .step strong {
+      color: #dce4ff;
+    }
+
+    .ref-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    details {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: #e6ebff;
+    }
+
+    .small-table {
+      width: 100%;
+      min-width: 0;
+      margin-top: 10px;
+    }
+
+    .small-table td, .small-table th {
+      padding: 10px 12px;
+      font-size: 0.9rem;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 1200px) {
+      .layout, .hero-grid, .result-hero {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 860px) {
+      .controls-grid, .controls-grid.cols-3, .controls-grid.cols-4, .result-grid, .ref-grid {
+        grid-template-columns: 1fr;
+      }
+      .app { width: min(100% - 16px, 1500px); }
+      .hero, .card { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <h1 class="title">ARM Instruction Study Tool</h1>
+          <p class="subtitle">
+            Single-file ARM instruction calculator and learning simulator for shifts, rotates, data processing,
+            compares, tests, and conditional branches. Enter register values in hex, run a structured form or a free-text ARM instruction,
+            then inspect register updates, CPSR flags, and a step-by-step explanation.
+          </p>
+        </div>
+        <div class="hero-stats">
+          <div class="stat"><strong>16 Registers</strong><span>r0-r15 with SP/LR/PC aliases</span></div>
+          <div class="stat"><strong>CPSR Aware</strong><span>N, Z, C, V with correct updates</span></div>
+          <div class="stat"><strong>2 Input Modes</strong><span>Structured builder + free instruction text</span></div>
+          <div class="stat"><strong>Educational Output</strong><span>Binary, signed/unsigned, flags, branch logic</span></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="layout">
+      <aside class="stack">
+        <section class="card">
+          <h2>Input Mode</h2>
+          <div class="pill-toggle" id="modeToggle">
+            <button type="button" data-mode="structured" class="active">Structured UI</button>
+            <button type="button" data-mode="text">Free Text</button>
+          </div>
+          <p class="note" style="margin-top: 12px;">
+            Use the form to construct an instruction, or type a full ARM instruction such as <span class="mono">MOVS r0, r1, LSL #1</span>.
+          </p>
+        </section>
+
+        <section class="card" id="structuredCard">
+          <h2>Structured Instruction Builder</h2>
+          <div class="controls-grid">
+            <div class="field">
+              <label for="category">Category</label>
+              <select id="category"></select>
+            </div>
+            <div class="field">
+              <label for="mnemonic">Mnemonic</label>
+              <select id="mnemonic"></select>
+            </div>
+          </div>
+
+          <div class="controls-grid" style="margin-top: 12px;">
+            <div class="field">
+              <label for="condition">Condition Code</label>
+              <select id="condition"></select>
+            </div>
+            <div class="field">
+              <label>S Flag</label>
+              <div class="checkrow">
+                <label class="check"><input type="checkbox" id="setFlags" /> Set flags (S)</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="controls-grid cols-3" style="margin-top: 12px;">
+            <div class="field">
+              <label for="rd">Destination (Rd)</label>
+              <select id="rd"></select>
+            </div>
+            <div class="field">
+              <label for="rn">First source (Rn)</label>
+              <select id="rn"></select>
+            </div>
+            <div class="field">
+              <label for="rm">Second source (Rm)</label>
+              <select id="rm"></select>
+            </div>
+          </div>
+
+          <div class="controls-grid" style="margin-top: 12px;">
+            <div class="field">
+              <label for="operand2Mode">Operand2 Mode</label>
+              <select id="operand2Mode">
+                <option value="register">Register</option>
+                <option value="immediate">Immediate</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="immediate">Immediate Value</label>
+              <input id="immediate" type="text" value="#0x1" placeholder="#5 or #0xFF" />
+            </div>
+          </div>
+
+          <div class="controls-grid cols-3" style="margin-top: 12px;" id="shiftControls">
+            <div class="field">
+              <label for="shiftType">Shift Type</label>
+              <select id="shiftType"></select>
+            </div>
+            <div class="field">
+              <label for="shiftAmount">Shift Amount</label>
+              <input id="shiftAmount" type="number" min="0" max="255" value="1" />
+            </div>
+            <div class="field">
+              <label>Shift Apply</label>
+              <label class="check"><input type="checkbox" id="useShift" checked /> Apply shift on operand</label>
+            </div>
+          </div>
+
+          <div class="controls-grid" style="margin-top: 12px;" id="branchTargetWrap">
+            <div class="field">
+              <label for="branchTarget">Branch Label / Target</label>
+              <input id="branchTarget" type="text" value="LABEL" placeholder="LABEL" />
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="action" id="runStructured">Build & Run</button>
+            <button type="button" class="ghost" id="syncFromStructured">Copy to Text Mode</button>
+          </div>
+        </section>
+
+        <section class="card hidden" id="textCard">
+          <h2>Free Instruction Text</h2>
+          <div class="field">
+            <label for="instructionInput">Instruction</label>
+            <textarea id="instructionInput">MOVS r0, r1, LSL #1</textarea>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="action" id="runText">Parse & Run</button>
+            <button type="button" class="ghost" id="loadExampleText">Load Default Example</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Register State (Hex)</h2>
+          <p class="note" style="margin-bottom: 12px;">Registers are interpreted as 32-bit values. Hex input may include or omit the <span class="mono">0x</span> prefix.</p>
+          <div class="controls-grid cols-4" id="registerInputs"></div>
+          <div class="btn-row">
+            <button type="button" class="ghost" id="loadDefaultState">Load Default State</button>
+            <button type="button" class="ghost" id="clearRegisters">Zero All Registers</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>CPSR Flags</h2>
+          <div class="flags" id="flagInputs"></div>
+          <p class="note" style="margin-top: 12px;">
+            <strong>N</strong> = negative, <strong>Z</strong> = zero, <strong>C</strong> = carry / no borrow, <strong>V</strong> = signed overflow.
+          </p>
+        </section>
+
+        <section class="card">
+          <h2>Status</h2>
+          <div id="messageBox" class="message success">Ready. Load or edit values, then run an instruction.</div>
+        </section>
+      </aside>
+
+      <main class="results">
+        <section class="card result-hero">
+          <div>
+            <h2>Normalized Instruction</h2>
+            <div id="normalizedInstruction" class="instruction-box">MOVS r0, r1, LSL #1</div>
+            <div class="inline" style="margin-top: 12px;">
+              <span class="tag" id="categoryTag">Category: Shift / Rotate</span>
+              <span class="tag" id="conditionTag">Condition: AL</span>
+              <span class="tag" id="branchTag">Branch: Not applicable</span>
+            </div>
+          </div>
+          <div>
+            <h2>Main Result</h2>
+            <div class="result-grid">
+              <div class="metric"><span class="label">Hex</span><span class="value" id="resultHex">0x00000008</span></div>
+              <div class="metric"><span class="label">Unsigned</span><span class="value" id="resultUnsigned">8</span></div>
+              <div class="metric"><span class="label">Signed</span><span class="value" id="resultSigned">8</span></div>
+              <div class="metric"><span class="label">Destination</span><span class="value" id="resultDestination">r0</span></div>
+            </div>
+            <div class="binary-box" id="resultBinary" style="margin-top: 12px;">00000000 00000000 00000000 00001000</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Register Updates</h2>
+          <div class="registers-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Register</th>
+                  <th>Alias</th>
+                  <th>PRE</th>
+                  <th>POST</th>
+                  <th>Changed</th>
+                </tr>
+              </thead>
+              <tbody id="registerTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Flag Updates</h2>
+          <div class="flags" id="flagResults"></div>
+        </section>
+
+        <section class="card">
+          <h2>Step-by-Step Explanation</h2>
+          <div id="steps" class="steps"></div>
+        </section>
+
+        <section class="card">
+          <h2>Learning Reference</h2>
+          <div class="ref-grid">
+            <details open>
+              <summary>Condition codes</summary>
+              <table class="small-table">
+                <thead><tr><th>Code</th><th>Meaning</th><th>Rule</th></tr></thead>
+                <tbody>
+                  <tr><td>EQ</td><td>Equal</td><td>Z = 1</td></tr>
+                  <tr><td>NE</td><td>Not equal</td><td>Z = 0</td></tr>
+                  <tr><td>CS / HS</td><td>Carry set / unsigned higher or same</td><td>C = 1</td></tr>
+                  <tr><td>CC / LO</td><td>Carry clear / unsigned lower</td><td>C = 0</td></tr>
+                  <tr><td>MI</td><td>Minus</td><td>N = 1</td></tr>
+                  <tr><td>PL</td><td>Plus</td><td>N = 0</td></tr>
+                  <tr><td>VS</td><td>Overflow set</td><td>V = 1</td></tr>
+                  <tr><td>VC</td><td>Overflow clear</td><td>V = 0</td></tr>
+                  <tr><td>HI</td><td>Unsigned higher</td><td>C = 1 and Z = 0</td></tr>
+                  <tr><td>LS</td><td>Unsigned lower or same</td><td>C = 0 or Z = 1</td></tr>
+                  <tr><td>GE</td><td>Signed greater or equal</td><td>N = V</td></tr>
+                  <tr><td>LT</td><td>Signed less than</td><td>N != V</td></tr>
+                  <tr><td>GT</td><td>Signed greater than</td><td>Z = 0 and N = V</td></tr>
+                  <tr><td>LE</td><td>Signed less or equal</td><td>Z = 1 or N != V</td></tr>
+                  <tr><td>AL</td><td>Always</td><td>true</td></tr>
+                </tbody>
+              </table>
+            </details>
+
+            <details open>
+              <summary>Mnemonic notes</summary>
+              <table class="small-table">
+                <thead><tr><th>Instruction</th><th>Purpose</th><th>Note</th></tr></thead>
+                <tbody>
+                  <tr><td>MOV / MVN</td><td>Copy / bitwise NOT</td><td>MOVS updates N/Z and sometimes C from shift carry-out</td></tr>
+                  <tr><td>ADD / ADC</td><td>Add / add with carry</td><td>ADC includes current C as an extra +1 when C = 1</td></tr>
+                  <tr><td>SUB / SBC</td><td>Subtract / subtract with carry</td><td>In ARM, C means no borrow for subtraction</td></tr>
+                  <tr><td>RSB / RSC</td><td>Reverse subtract</td><td>Computes operand2 - operand1</td></tr>
+                  <tr><td>AND / ORR / EOR / BIC</td><td>Logical ops</td><td>TST and TEQ are flag-only forms</td></tr>
+                  <tr><td>CMP / CMN</td><td>Compare / compare negative</td><td>Flags only. No destination register write-back.</td></tr>
+                  <tr><td>MUL</td><td>Multiply</td><td>32-bit low result only in this tool</td></tr>
+                  <tr><td>RRX</td><td>Rotate right extended</td><td>Uses old C as input bit 31</td></tr>
+                </tbody>
+              </table>
+              <p class="muted" style="margin-top: 10px;">
+                Alias notes: <span class="mono">r13 = SP</span>, <span class="mono">r14 = LR</span>, <span class="mono">r15 = PC</span>. Compare instructions update flags without writing a destination register.
+              </p>
+            </details>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const REG_COUNT = 16;
+      const registerNames = Array.from({ length: REG_COUNT }, (_, i) => `r${i}`);
+      const aliases = { r13: 'SP', r14: 'LR', r15: 'PC' };
+      const flagNames = ['N', 'Z', 'C', 'V'];
+      const conditionCodes = ['AL', 'EQ', 'NE', 'CS', 'HS', 'CC', 'LO', 'MI', 'PL', 'VS', 'VC', 'HI', 'LS', 'GE', 'LT', 'GT', 'LE'];
+      const categories = {
+        shift: {
+          label: 'Shift / Rotate',
+          mnemonics: ['MOV', 'MVN'],
+          allowShift: true,
+          allowBranch: false
+        },
+        data: {
+          label: 'Data Processing',
+          mnemonics: ['MOV', 'MVN', 'ADD', 'ADC', 'SUB', 'SBC', 'RSB', 'RSC', 'AND', 'ORR', 'EOR', 'BIC', 'CMP', 'CMN', 'TST', 'TEQ', 'MUL'],
+          allowShift: true,
+          allowBranch: false
+        },
+        branch: {
+          label: 'Conditional Branch',
+          mnemonics: ['B'],
+          allowShift: false,
+          allowBranch: true
+        }
+      };
+      const shiftTypes = ['LSL', 'LSR', 'ASR', 'ROR', 'RRX'];
+      const compareLike = new Set(['CMP', 'CMN', 'TST', 'TEQ']);
+      const logicalWithShiftCarry = new Set(['MOV', 'MVN', 'AND', 'ORR', 'EOR', 'BIC', 'TST', 'TEQ']);
+      const arithmeticOps = new Set(['ADD', 'ADC', 'SUB', 'SBC', 'RSB', 'RSC', 'CMP', 'CMN']);
+
+      const el = {};
+      let currentMode = 'structured';
+
+      document.addEventListener('DOMContentLoaded', init);
+
+      function init() {
+        cacheElements();
+        buildRegisterInputs();
+        buildFlagInputs();
+        buildSelects();
+        bindEvents();
+        loadDefaultState();
+        el.instructionInput.value = 'MOVS r0, r1, LSL #1';
+        runFromText();
+      }
+
+      function cacheElements() {
+        [
+          'modeToggle', 'structuredCard', 'textCard', 'category', 'mnemonic', 'condition', 'setFlags',
+          'rd', 'rn', 'rm', 'operand2Mode', 'immediate', 'shiftType', 'shiftAmount', 'useShift',
+          'branchTarget', 'runStructured', 'syncFromStructured', 'instructionInput', 'runText',
+          'loadExampleText', 'registerInputs', 'flagInputs', 'loadDefaultState', 'clearRegisters',
+          'messageBox', 'normalizedInstruction', 'categoryTag', 'conditionTag', 'branchTag',
+          'resultHex', 'resultUnsigned', 'resultSigned', 'resultDestination', 'resultBinary',
+          'registerTableBody', 'flagResults', 'steps', 'shiftControls', 'branchTargetWrap'
+        ].forEach(id => el[id] = document.getElementById(id));
+      }
+
+      function buildRegisterInputs() {
+        const fragment = document.createDocumentFragment();
+        registerNames.forEach(name => {
+          const wrap = document.createElement('div');
+          wrap.className = 'field';
+          const label = document.createElement('label');
+          label.setAttribute('for', `reg-${name}`);
+          label.textContent = aliases[name] ? `${name} (${aliases[name]})` : name;
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.id = `reg-${name}`;
+          input.dataset.reg = name;
+          input.value = '0x00000000';
+          input.placeholder = '0x00000000';
+          wrap.appendChild(label);
+          wrap.appendChild(input);
+          fragment.appendChild(wrap);
+        });
+        el.registerInputs.appendChild(fragment);
+      }
+
+      function buildFlagInputs() {
+        flagNames.forEach(flag => {
+          const label = document.createElement('label');
+          label.className = 'check';
+          const input = document.createElement('input');
+          input.type = 'checkbox';
+          input.id = `flag-${flag}`;
+          input.dataset.flag = flag;
+          const text = document.createElement('span');
+          text.textContent = flag;
+          label.appendChild(input);
+          label.appendChild(text);
+          el.flagInputs.appendChild(label);
+        });
+      }
+
+      function buildSelects() {
+        fillSelect(el.category, Object.entries(categories).map(([value, item]) => ({ value, label: item.label })));
+        fillSelect(el.condition, conditionCodes.map(code => ({ value: code, label: code })));
+        fillSelect(el.rd, registerNames.map(name => ({ value: name, label: formatRegisterLabel(name) })));
+        fillSelect(el.rn, registerNames.map(name => ({ value: name, label: formatRegisterLabel(name) })));
+        fillSelect(el.rm, registerNames.map(name => ({ value: name, label: formatRegisterLabel(name) })));
+        fillSelect(el.shiftType, shiftTypes.map(type => ({ value: type, label: type })));
+        updateMnemonicOptions();
+        updateStructuredVisibility();
+      }
+
+      function bindEvents() {
+        el.modeToggle.addEventListener('click', e => {
+          const button = e.target.closest('button[data-mode]');
+          if (!button) return;
+          currentMode = button.dataset.mode;
+          Array.from(el.modeToggle.querySelectorAll('button')).forEach(btn => btn.classList.toggle('active', btn === button));
+          el.structuredCard.classList.toggle('hidden', currentMode !== 'structured');
+          el.textCard.classList.toggle('hidden', currentMode !== 'text');
+        });
+
+        el.category.addEventListener('change', () => {
+          updateMnemonicOptions();
+          updateStructuredVisibility();
+        });
+        el.mnemonic.addEventListener('change', updateStructuredVisibility);
+        el.operand2Mode.addEventListener('change', updateStructuredVisibility);
+        el.shiftType.addEventListener('change', updateStructuredVisibility);
+        el.useShift.addEventListener('change', updateStructuredVisibility);
+
+        el.runStructured.addEventListener('click', runFromStructured);
+        el.syncFromStructured.addEventListener('click', syncStructuredToText);
+        el.runText.addEventListener('click', runFromText);
+        el.loadDefaultState.addEventListener('click', () => { loadDefaultState(); showMessage('Default example state loaded.', false); });
+        el.clearRegisters.addEventListener('click', clearRegisters);
+        el.loadExampleText.addEventListener('click', () => {
+          el.instructionInput.value = 'MOVS r0, r1, LSL #1';
+          showMessage('Default example instruction loaded into text mode.', false);
+        });
+      }
+
+      function fillSelect(select, items) {
+        select.innerHTML = '';
+        items.forEach(item => {
+          const option = document.createElement('option');
+          option.value = item.value;
+          option.textContent = item.label;
+          select.appendChild(option);
+        });
+      }
+
+      function formatRegisterLabel(name) {
+        return aliases[name] ? `${name} (${aliases[name]})` : name;
+      }
+
+      function updateMnemonicOptions() {
+        const category = categories[el.category.value];
+        fillSelect(el.mnemonic, category.mnemonics.map(m => ({ value: m, label: m })));
+      }
+
+      function updateStructuredVisibility() {
+        const categoryKey = el.category.value;
+        const mnemonic = el.mnemonic.value;
+        const category = categories[categoryKey];
+        const isBranch = category.allowBranch;
+        const isCompare = compareLike.has(mnemonic);
+        const isMoveLike = mnemonic === 'MOV' || mnemonic === 'MVN';
+        const isMul = mnemonic === 'MUL';
+        const op2Immediate = el.operand2Mode.value === 'immediate';
+        const shiftActive = el.useShift.checked && !isBranch && !isMul && category.allowShift;
+        const isRRX = el.shiftType.value === 'RRX';
+
+        el.branchTargetWrap.classList.toggle('hidden', !isBranch);
+        el.shiftControls.classList.toggle('hidden', !category.allowShift || isBranch);
+        el.immediate.parentElement.parentElement.classList.toggle('hidden', isBranch || isMul || (isMoveLike && !op2Immediate && false));
+        el.rd.parentElement.classList.toggle('hidden', isCompare || isBranch);
+        el.rn.parentElement.classList.toggle('hidden', isMoveLike || isBranch);
+        el.rm.parentElement.classList.toggle('hidden', op2Immediate || isBranch);
+        el.operand2Mode.parentElement.parentElement.classList.toggle('hidden', isBranch || isMul);
+        el.setFlags.parentElement.parentElement.parentElement.classList.toggle('hidden', isCompare || isBranch);
+        el.shiftAmount.parentElement.classList.toggle('hidden', !shiftActive || isRRX);
+      }
+
+      function loadDefaultState() {
+        registerNames.forEach(name => {
+          getRegisterInput(name).value = '0x00000000';
+        });
+        getRegisterInput('r1').value = '0x80000004';
+        setFlagInputs({ N: 0, Z: 0, C: 0, V: 0 });
+
+        el.category.value = 'shift';
+        updateMnemonicOptions();
+        el.mnemonic.value = 'MOV';
+        el.condition.value = 'AL';
+        el.setFlags.checked = true;
+        el.rd.value = 'r0';
+        el.rn.value = 'r1';
+        el.rm.value = 'r1';
+        el.operand2Mode.value = 'register';
+        el.immediate.value = '#0x1';
+        el.shiftType.value = 'LSL';
+        el.shiftAmount.value = '1';
+        el.useShift.checked = true;
+        el.branchTarget.value = 'LABEL';
+        updateStructuredVisibility();
+      }
+
+      function clearRegisters() {
+        registerNames.forEach(name => getRegisterInput(name).value = '0x00000000');
+        showMessage('All registers cleared to zero.', false);
+      }
+
+      function syncStructuredToText() {
+        try {
+          const instruction = buildInstructionFromStructured();
+          el.instructionInput.value = instruction;
+          currentMode = 'text';
+          Array.from(el.modeToggle.querySelectorAll('button')).forEach(btn => btn.classList.toggle('active', btn.dataset.mode === 'text'));
+          el.structuredCard.classList.add('hidden');
+          el.textCard.classList.remove('hidden');
+          showMessage('Structured instruction copied to free-text mode.', false);
+        } catch (error) {
+          showMessage(error.message, true);
+        }
+      }
+
+      function runFromStructured() {
+        try {
+          const instruction = buildInstructionFromStructured();
+          executeInstructionText(instruction, true);
+        } catch (error) {
+          showMessage(error.message, true);
+        }
+      }
+
+      function runFromText() {
+        executeInstructionText(el.instructionInput.value, false);
+      }
+
+      function buildInstructionFromStructured() {
+        const categoryKey = el.category.value;
+        const mnemonic = el.mnemonic.value.toUpperCase();
+        const cond = el.condition.value.toUpperCase();
+        const withS = el.setFlags.checked && !compareLike.has(mnemonic) && categoryKey !== 'branch';
+        const suffix = `${cond === 'AL' ? '' : cond}${withS ? 'S' : ''}`;
+
+        if (categoryKey === 'branch') {
+          const target = el.branchTarget.value.trim() || 'LABEL';
+          return `B${cond === 'AL' ? 'AL' : cond} ${target}`;
+        }
+
+        if (mnemonic === 'MUL') {
+          return `${mnemonic}${suffix} ${el.rd.value}, ${el.rn.value}, ${el.rm.value}`;
+        }
+
+        const rd = el.rd.value;
+        const rn = el.rn.value;
+        const rm = el.rm.value;
+        const operand2 = el.operand2Mode.value === 'immediate' ? normalizeImmediateToken(el.immediate.value) : rm;
+        const applyShift = el.useShift.checked && el.operand2Mode.value === 'register';
+        const shiftType = el.shiftType.value.toUpperCase();
+        const shiftAmount = String(el.shiftAmount.value || '0').trim();
+        const shiftText = applyShift ? (shiftType === 'RRX' ? ', RRX' : `, ${shiftType} #${shiftAmount}`) : '';
+
+        if (mnemonic === 'MOV' || mnemonic === 'MVN') {
+          return `${mnemonic}${suffix} ${rd}, ${operand2}${shiftText}`;
+        }
+
+        if (compareLike.has(mnemonic)) {
+          return `${mnemonic}${cond === 'AL' ? '' : cond} ${rn}, ${operand2}${shiftText}`;
+        }
+
+        return `${mnemonic}${suffix} ${rd}, ${rn}, ${operand2}${shiftText}`;
+      }
+
+      function executeInstructionText(text, syncBackToUI) {
+        try {
+          const preState = readStateFromInputs();
+          const parsed = parseInstruction(text);
+          if (syncBackToUI) {
+            el.instructionInput.value = parsed.normalized;
+          }
+          const result = executeInstruction(parsed, preState);
+          renderResult(result);
+          showMessage(result.summaryMessage, false);
+        } catch (error) {
+          showMessage(error.message, true);
+        }
+      }
+
+      function readStateFromInputs() {
+        const registers = {};
+        registerNames.forEach(name => {
+          registers[name] = parseHex32(getRegisterInput(name).value, `Invalid value for ${name}`);
+        });
+        const flags = {};
+        flagNames.forEach(flag => {
+          flags[flag] = document.getElementById(`flag-${flag}`).checked ? 1 : 0;
+        });
+        return { registers, flags };
+      }
+
+      function getRegisterInput(name) {
+        return document.getElementById(`reg-${name}`);
+      }
+
+      function setFlagInputs(flags) {
+        flagNames.forEach(flag => {
+          document.getElementById(`flag-${flag}`).checked = !!flags[flag];
+        });
+      }
+
+      function parseInstruction(input) {
+        const original = String(input || '').trim();
+        if (!original) throw new Error('Instruction is empty. Enter an ARM instruction such as MOVS r0, r1, LSL #1.');
+
+        const normalizedSpacing = original.replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', ').trim();
+        const upper = normalizedSpacing.toUpperCase();
+        const spaceIndex = upper.indexOf(' ');
+        const opToken = (spaceIndex === -1 ? upper : upper.slice(0, spaceIndex)).trim();
+        const argText = spaceIndex === -1 ? '' : normalizedSpacing.slice(spaceIndex + 1).trim();
+
+        if (!opToken) throw new Error('Could not detect the mnemonic.');
+
+        const branchParsed = tryParseBranch(opToken, argText);
+        if (branchParsed) return branchParsed;
+
+        const parsedOp = parseOpcode(opToken);
+        const args = argText ? argText.split(',').map(part => part.trim()).filter(Boolean) : [];
+        const normalizedArgs = args.map(a => a.replace(/\s+/g, ' '));
+        const mnemonic = parsedOp.base;
+
+        if (mnemonic === 'MUL') {
+          if (normalizedArgs.length !== 3) throw new Error('MUL syntax should be: MUL{cond}{S} Rd, Rn, Rm');
+          const rd = parseRegister(normalizedArgs[0], 'destination register');
+          const rn = parseRegister(normalizedArgs[1], 'first source register');
+          const rm = parseRegister(normalizedArgs[2], 'second source register');
+          return {
+            type: 'mul',
+            category: 'Data Processing',
+            mnemonic,
+            condition: parsedOp.cond,
+            setFlags: parsedOp.s,
+            rd,
+            rn,
+            rm,
+            normalized: `${mnemonic}${suffixFromConditionAndS(parsedOp.cond, parsedOp.s)} ${rd}, ${rn}, ${rm}`
+          };
+        }
+
+        if (mnemonic === 'MOV' || mnemonic === 'MVN') {
+          if (normalizedArgs.length < 2 || normalizedArgs.length > 4) {
+            throw new Error(`${mnemonic} syntax should be: ${mnemonic}{cond}{S} Rd, Operand2[, Shift]`);
+          }
+          const rd = parseRegister(normalizedArgs[0], 'destination register');
+          const operand2 = parseOperand2(normalizedArgs.slice(1));
+          return {
+            type: 'move',
+            category: operand2.shift ? 'Shift / Rotate' : 'Data Processing',
+            mnemonic,
+            condition: parsedOp.cond,
+            setFlags: parsedOp.s,
+            rd,
+            operand2,
+            normalized: `${mnemonic}${suffixFromConditionAndS(parsedOp.cond, parsedOp.s)} ${rd}, ${formatOperand2(operand2)}`
+          };
+        }
+
+        if (compareLike.has(mnemonic)) {
+          if (normalizedArgs.length < 2 || normalizedArgs.length > 4) {
+            throw new Error(`${mnemonic} syntax should be: ${mnemonic}{cond} Rn, Operand2[, Shift]`);
+          }
+          const rn = parseRegister(normalizedArgs[0], 'first source register');
+          const operand2 = parseOperand2(normalizedArgs.slice(1));
+          return {
+            type: 'compare',
+            category: 'Data Processing',
+            mnemonic,
+            condition: parsedOp.cond,
+            setFlags: true,
+            rn,
+            operand2,
+            normalized: `${mnemonic}${parsedOp.cond === 'AL' ? '' : parsedOp.cond} ${rn}, ${formatOperand2(operand2)}`
+          };
+        }
+
+        const dataMnemonics = ['ADD', 'ADC', 'SUB', 'SBC', 'RSB', 'RSC', 'AND', 'ORR', 'EOR', 'BIC', 'CMN'];
+        if (![...dataMnemonics, 'CMN'].includes(mnemonic)) {
+          throw new Error(`Unsupported mnemonic: ${mnemonic}`);
+        }
+
+        if (normalizedArgs.length < 3 || normalizedArgs.length > 5) {
+          throw new Error(`${mnemonic} syntax should be: ${mnemonic}{cond}{S} Rd, Rn, Operand2[, Shift]`);
+        }
+
+        const rd = parseRegister(normalizedArgs[0], 'destination register');
+        const rn = parseRegister(normalizedArgs[1], 'first source register');
+        const operand2 = parseOperand2(normalizedArgs.slice(2));
+        return {
+          type: 'data',
+          category: 'Data Processing',
+          mnemonic,
+          condition: parsedOp.cond,
+          setFlags: parsedOp.s,
+          rd,
+          rn,
+          operand2,
+          normalized: `${mnemonic}${suffixFromConditionAndS(parsedOp.cond, parsedOp.s)} ${rd}, ${rn}, ${formatOperand2(operand2)}`
+        };
+      }
+
+      function tryParseBranch(opToken, argText) {
+        if (!opToken.startsWith('B')) return null;
+        const suffix = opToken.slice(1);
+        const cond = parseConditionOnlySuffix(suffix || 'AL');
+        const target = argText.trim() || 'LABEL';
+        return {
+          type: 'branch',
+          category: 'Conditional Branch',
+          mnemonic: 'B',
+          condition: cond,
+          setFlags: false,
+          target,
+          normalized: `B${cond} ${target}`
+        };
+      }
+
+      function parseOpcode(token) {
+        const bases = ['MOV', 'MVN', 'ADD', 'ADC', 'SUB', 'SBC', 'RSB', 'RSC', 'AND', 'ORR', 'EOR', 'BIC', 'CMP', 'CMN', 'TST', 'TEQ', 'MUL'];
+        const base = bases.find(b => token.startsWith(b));
+        if (!base) throw new Error(`Unsupported or malformed opcode: ${token}`);
+        let suffix = token.slice(base.length);
+        let s = false;
+        const endsWithS = suffix.endsWith('S');
+        if (!compareLike.has(base) && endsWithS) {
+          s = true;
+          suffix = suffix.slice(0, -1);
+        }
+        const cond = parseConditionOnlySuffix(suffix || 'AL');
+        return { base, cond, s };
+      }
+
+      function parseConditionOnlySuffix(raw) {
+        const normalized = raw.toUpperCase();
+        if (normalized === '') return 'AL';
+        if (normalized === 'AL') return 'AL';
+        if (conditionCodes.includes(normalized)) return normalized;
+        throw new Error(`Unknown condition code suffix: ${raw}`);
+      }
+
+      function parseOperand2(parts) {
+        const first = parts[0];
+        if (!first) throw new Error('Missing Operand2.');
+        const operand = first.startsWith('#') ? { kind: 'immediate', value: parseImmediate(first) } : { kind: 'register', reg: parseRegister(first, 'operand register') };
+
+        let shift = null;
+        if (parts.length > 1) {
+          shift = parseShiftParts(parts.slice(1));
+          if (operand.kind !== 'register') {
+            throw new Error('This educational tool allows shifts only when Operand2 is a register. Immediate Operand2 cannot have an extra shift.');
+          }
+        }
+        operand.shift = shift;
+        return operand;
+      }
+
+      function parseShiftParts(parts) {
+        if (parts.length !== 1) throw new Error('Shift syntax should be a single part such as LSL #1 or RRX.');
+        const text = parts[0].toUpperCase();
+        if (text === 'RRX') return { type: 'RRX', amount: 1 };
+        const match = text.match(/^(LSL|LSR|ASR|ROR)\s+#(.+)$/);
+        if (!match) throw new Error(`Invalid shift syntax: ${parts[0]}`);
+        const amount = parseShiftAmount(match[2]);
+        return { type: match[1], amount };
+      }
+
+      function parseShiftAmount(value) {
+        const raw = String(value).trim();
+        if (!/^\d+$/.test(raw)) throw new Error(`Shift amount must be a non-negative integer. Received: ${value}`);
+        const n = Number(raw);
+        if (n < 0 || n > 255) throw new Error('Shift amount must be between 0 and 255 for this tool.');
+        return n;
+      }
+
+      function parseRegister(token, label) {
+        const normalized = String(token || '').trim().toLowerCase();
+        const aliasesMap = { sp: 'r13', lr: 'r14', pc: 'r15' };
+        const resolved = aliasesMap[normalized] || normalized;
+        if (!/^r(?:1[0-5]|[0-9])$/.test(resolved)) {
+          throw new Error(`Invalid ${label}: ${token}`);
+        }
+        return resolved;
+      }
+
+      function parseImmediate(token) {
+        const normalized = normalizeImmediateToken(token);
+        const body = normalized.slice(1);
+        const negative = body.startsWith('-');
+        const rest = negative ? body.slice(1) : body;
+        let value;
+        if (/^0X[0-9A-F]+$/i.test(rest)) {
+          value = Number.parseInt(rest, 16);
+        } else if (/^\d+$/.test(rest)) {
+          value = Number.parseInt(rest, 10);
+        } else {
+          throw new Error(`Invalid immediate value: ${token}`);
+        }
+        if (!Number.isFinite(value)) throw new Error(`Invalid immediate value: ${token}`);
+        const signed = negative ? -value : value;
+        return mask32(signed);
+      }
+
+      function normalizeImmediateToken(token) {
+        const t = String(token || '').trim().replace(/\s+/g, '');
+        if (!t.startsWith('#')) throw new Error(`Immediate values must start with #. Received: ${token}`);
+        return `#${t.slice(1).toUpperCase()}`;
+      }
+
+      function executeInstruction(parsed, preState) {
+        const preRegs = cloneObject(preState.registers);
+        const postRegs = cloneObject(preState.registers);
+        const preFlags = cloneObject(preState.flags);
+        const postFlags = cloneObject(preState.flags);
+        const steps = [];
+        let resultValue = null;
+        let destination = '—';
+        let branchTaken = null;
+
+        const conditionPass = evaluateCondition(parsed.condition, preFlags);
+        steps.push(step(`Condition check: <span class="mono">${parsed.condition}</span> evaluates to <strong>${conditionPass ? 'true' : 'false'}</strong> using flags N=${preFlags.N}, Z=${preFlags.Z}, C=${preFlags.C}, V=${preFlags.V}.`));
+
+        if (parsed.type === 'branch') {
+          branchTaken = conditionPass;
+          steps.push(step(`This is a branch instruction. Because condition <span class="mono">${parsed.condition}</span> is ${branchTaken ? 'satisfied' : 'not satisfied'}, the branch to <span class="mono">${escapeHtml(parsed.target)}</span> is ${branchTaken ? '<strong>taken</strong>' : '<strong>not taken</strong>'}.`));
+          return buildExecutionResult(parsed, preRegs, postRegs, preFlags, postFlags, resultValue, destination, steps, branchTaken);
+        }
+
+        if (!conditionPass) {
+          steps.push(step(`The instruction is conditionally suppressed, so registers and flags remain unchanged.`));
+          destination = parsed.rd || '—';
+          return buildExecutionResult(parsed, preRegs, postRegs, preFlags, postFlags, preRegs[destination] ?? null, destination, steps, false);
+        }
+
+        const oldCarry = preFlags.C;
+        let op2Info = null;
+
+        if (parsed.type === 'move' || parsed.type === 'data' || parsed.type === 'compare') {
+          op2Info = resolveOperand2(parsed.operand2, preRegs, oldCarry);
+          steps.push(...op2Info.steps.map(step));
+        }
+
+        switch (parsed.type) {
+          case 'move': {
+            destination = parsed.rd;
+            if (parsed.mnemonic === 'MOV') {
+              resultValue = op2Info.value;
+              steps.push(step(`MOV copies Operand2 into <span class="mono">${destination}</span>.`));
+            } else {
+              resultValue = mask32(~op2Info.value);
+              steps.push(step(`MVN writes the bitwise NOT of Operand2 into <span class="mono">${destination}</span>.`));
+            }
+            postRegs[destination] = resultValue;
+            if (parsed.setFlags) {
+              updateNZ(postFlags, resultValue);
+              if (op2Info.carryOut !== null) postFlags.C = op2Info.carryOut;
+              steps.push(step(explainNZCV(postFlags, preFlags, resultValue, op2Info.carryOut, null, `Because ${parsed.mnemonic}S was used, N and Z come from the final result.`)));
+            } else {
+              steps.push(step(`Flags are unchanged because the S suffix is not present.`));
+            }
+            break;
+          }
+
+          case 'mul': {
+            destination = parsed.rd;
+            const a = preRegs[parsed.rn];
+            const b = preRegs[parsed.rm];
+            resultValue = Math.imul(a, b) >>> 0;
+            postRegs[destination] = resultValue;
+            steps.push(step(`MUL multiplies <span class="mono">${parsed.rn}</span> (${toHex32(a)}) by <span class="mono">${parsed.rm}</span> (${toHex32(b)}). This tool keeps the low 32-bit product: <span class="mono">${toHex32(resultValue)}</span>.`));
+            if (parsed.setFlags) {
+              updateNZ(postFlags, resultValue);
+              steps.push(step(`Because MULS was used, N and Z are updated from the result. C and V are left unchanged in this tool.`));
+            } else {
+              steps.push(step(`Flags are unchanged because the S suffix is not present.`));
+            }
+            break;
+          }
+
+          case 'data':
+          case 'compare': {
+            const rnValue = preRegs[parsed.rn];
+            const op2 = op2Info.value;
+            const writesResult = parsed.type === 'data';
+            const op = parsed.mnemonic;
+            let arithmetic = null;
+            let result = 0;
+
+            steps.push(step(`First operand <span class="mono">${parsed.rn}</span> = ${toHex32(rnValue)}.`));
+
+            if (op === 'ADD' || op === 'CMN') {
+              arithmetic = addWithCarry(rnValue, op2, 0);
+              result = arithmetic.result;
+              steps.push(step(`${op} performs addition: ${toHex32(rnValue)} + ${toHex32(op2)} = ${toHex32(result)}.`));
+            } else if (op === 'ADC') {
+              arithmetic = addWithCarry(rnValue, op2, oldCarry);
+              result = arithmetic.result;
+              steps.push(step(`ADC performs addition with carry-in: ${toHex32(rnValue)} + ${toHex32(op2)} + C(${oldCarry}) = ${toHex32(result)}.`));
+            } else if (op === 'SUB' || op === 'CMP') {
+              arithmetic = addWithCarry(rnValue, mask32(~op2), 1);
+              result = arithmetic.result;
+              steps.push(step(`${op} performs subtraction: ${toHex32(rnValue)} - ${toHex32(op2)} = ${toHex32(result)}.`));
+            } else if (op === 'SBC') {
+              arithmetic = addWithCarry(rnValue, mask32(~op2), oldCarry);
+              result = arithmetic.result;
+              steps.push(step(`SBC computes ${toHex32(rnValue)} - ${toHex32(op2)} - (1 - C). With C=${oldCarry}, result is ${toHex32(result)}.`));
+            } else if (op === 'RSB') {
+              arithmetic = addWithCarry(op2, mask32(~rnValue), 1);
+              result = arithmetic.result;
+              steps.push(step(`RSB reverses subtraction: ${toHex32(op2)} - ${toHex32(rnValue)} = ${toHex32(result)}.`));
+            } else if (op === 'RSC') {
+              arithmetic = addWithCarry(op2, mask32(~rnValue), oldCarry);
+              result = arithmetic.result;
+              steps.push(step(`RSC computes Operand2 - Rn - (1 - C). With C=${oldCarry}, result is ${toHex32(result)}.`));
+            } else if (op === 'AND' || op === 'TST') {
+              result = mask32(rnValue & op2);
+              steps.push(step(`${op} applies bitwise AND.`));
+            } else if (op === 'ORR') {
+              result = mask32(rnValue | op2);
+              steps.push(step(`ORR applies bitwise OR.`));
+            } else if (op === 'EOR' || op === 'TEQ') {
+              result = mask32(rnValue ^ op2);
+              steps.push(step(`${op} applies bitwise exclusive OR.`));
+            } else if (op === 'BIC') {
+              result = mask32(rnValue & mask32(~op2));
+              steps.push(step(`BIC clears bits present in Operand2: Rn AND NOT(Operand2).`));
+            } else {
+              throw new Error(`Execution not implemented for ${op}.`);
+            }
+
+            resultValue = result;
+            if (writesResult) {
+              destination = parsed.rd;
+              postRegs[destination] = result;
+              steps.push(step(`The result is written to <span class="mono">${destination}</span>.`));
+            } else {
+              destination = '—';
+              steps.push(step(`${op} is a flag-only instruction, so no destination register is written.`));
+            }
+
+            const mustUpdateFlags = parsed.setFlags || parsed.type === 'compare';
+            if (mustUpdateFlags) {
+              updateNZ(postFlags, result);
+              if (arithmetic) {
+                postFlags.C = arithmetic.carryOut;
+                postFlags.V = arithmetic.overflow;
+                steps.push(step(`Arithmetic flags: C=${arithmetic.carryOut} (${arithmetic.carryOut ? 'carry / no borrow' : 'borrow / no carry'}), V=${arithmetic.overflow} (${arithmetic.overflow ? 'signed overflow occurred' : 'no signed overflow'}).`));
+              } else if (logicalWithShiftCarry.has(op) && op2Info.carryOut !== null) {
+                postFlags.C = op2Info.carryOut;
+                steps.push(step(`Logical/shift carry rule: C becomes the shifter carry-out (${op2Info.carryOut}).`));
+              }
+              steps.push(step(explainNZCV(postFlags, preFlags, result, op2Info.carryOut, arithmetic, `${op} updates flags in ARM semantics for this tool.`)));
+            } else {
+              steps.push(step(`Flags are unchanged because this instruction was executed without the S suffix.`));
+            }
+            break;
+          }
+
+          default:
+            throw new Error(`Unsupported parsed instruction type: ${parsed.type}`);
+        }
+
+        return buildExecutionResult(parsed, preRegs, postRegs, preFlags, postFlags, resultValue, destination, steps, false);
+      }
+
+      function buildExecutionResult(parsed, preRegs, postRegs, preFlags, postFlags, resultValue, destination, steps, branchTaken) {
+        const normalized = parsed.normalized;
+        const summaryMessage = parsed.type === 'branch'
+          ? `Branch condition ${parsed.condition} evaluated to ${branchTaken ? 'taken' : 'not taken'}.`
+          : `Instruction executed successfully: ${normalized}`;
+        return {
+          parsed,
+          normalized,
+          preRegs,
+          postRegs,
+          preFlags,
+          postFlags,
+          resultValue,
+          destination,
+          steps,
+          branchTaken,
+          summaryMessage
+        };
+      }
+
+      function resolveOperand2(operand2, registers, carryIn) {
+        if (operand2.kind === 'immediate') {
+          return {
+            value: operand2.value,
+            carryOut: null,
+            steps: [`Operand2 is an immediate constant: <span class="mono">${toHex32(operand2.value)}</span>.`]
+          };
+        }
+
+        const rawValue = registers[operand2.reg];
+        const steps = [`Operand2 starts from register <span class="mono">${operand2.reg}</span> = ${toHex32(rawValue)}.`];
+        if (!operand2.shift) {
+          return { value: rawValue, carryOut: null, steps };
+        }
+
+        const shifted = applyShift(rawValue, operand2.shift, carryIn);
+        steps.push(`Shift applied: <span class="mono">${operand2.shift.type}${operand2.shift.type === 'RRX' ? '' : ' #' + operand2.shift.amount}</span> produced ${toHex32(shifted.value)} with carry-out ${shifted.carryOut === null ? 'unchanged' : shifted.carryOut}.`);
+        steps.push(shifted.explanation);
+        return { value: shifted.value, carryOut: shifted.carryOut, steps };
+      }
+
+      function applyShift(value, shift, carryIn) {
+        const amount = shift.amount;
+        const type = shift.type;
+        const original = value >>> 0;
+        let result = original;
+        let carryOut = null;
+        let explanation = '';
+
+        if (type === 'LSL') {
+          if (amount === 0) {
+            result = original;
+            carryOut = null;
+            explanation = 'LSL #0 leaves the value unchanged and does not generate a new carry-out.';
+          } else if (amount < 32) {
+            result = mask32(original << amount);
+            carryOut = bitAt(original, 32 - amount);
+            explanation = `Left shift by ${amount}. The bit leaving the top is bit ${32 - amount}, so C = ${carryOut}.`;
+          } else if (amount === 32) {
+            result = 0;
+            carryOut = bitAt(original, 0);
+            explanation = 'LSL #32 clears the result and carry-out becomes original bit 0.';
+          } else {
+            result = 0;
+            carryOut = 0;
+            explanation = 'LSL by more than 32 clears the result and carry-out becomes 0.';
+          }
+        } else if (type === 'LSR') {
+          if (amount === 0 || amount === 32) {
+            result = 0;
+            carryOut = bitAt(original, 31);
+            explanation = 'Educational ARM rule used here: LSR #0 is treated like LSR #32, so the result becomes 0 and carry-out is original bit 31.';
+          } else if (amount < 32) {
+            result = original >>> amount;
+            carryOut = bitAt(original, amount - 1);
+            explanation = `Logical right shift by ${amount}. The last bit shifted out is bit ${amount - 1}, so C = ${carryOut}.`;
+          } else {
+            result = 0;
+            carryOut = 0;
+            explanation = 'LSR by more than 32 clears the result and carry-out becomes 0.';
+          }
+        } else if (type === 'ASR') {
+          const sign = bitAt(original, 31);
+          if (amount === 0 || amount >= 32) {
+            result = sign ? 0xFFFFFFFF : 0x00000000;
+            carryOut = sign;
+            explanation = 'ASR by 32 or more fills with the sign bit. Carry-out becomes the original sign bit.';
+          } else {
+            result = mask32(toSigned32(original) >> amount);
+            carryOut = bitAt(original, amount - 1);
+            explanation = `Arithmetic right shift by ${amount}. Sign bit is preserved and carry-out is original bit ${amount - 1}.`;
+          }
+        } else if (type === 'ROR') {
+          const rot = amount % 32;
+          if (rot === 0) {
+            result = original;
+            carryOut = bitAt(original, 31);
+            explanation = 'ROR by a multiple of 32 leaves the value unchanged. Carry-out becomes bit 31 of the rotated result.';
+          } else {
+            result = mask32((original >>> rot) | (original << (32 - rot)));
+            carryOut = bitAt(result, 31);
+            explanation = `Rotate right by ${rot}. Bits wrap around, and carry-out becomes bit 31 of the rotated result.`;
+          }
+        } else if (type === 'RRX') {
+          result = mask32((carryIn << 31) | (original >>> 1));
+          carryOut = bitAt(original, 0);
+          explanation = `RRX shifts right by one, inserts old carry (${carryIn}) into bit 31, and old bit 0 becomes the new carry-out.`;
+        } else {
+          throw new Error(`Unsupported shift type: ${type}`);
+        }
+
+        return { value: result >>> 0, carryOut, explanation };
+      }
+
+      function addWithCarry(x, y, carryIn) {
+        const unsignedSum = (x >>> 0) + (y >>> 0) + (carryIn >>> 0);
+        const result = unsignedSum >>> 0;
+        const carryOut = unsignedSum > 0xFFFFFFFF ? 1 : 0;
+        const sx = toSigned32(x);
+        const sy = toSigned32(y);
+        const sr = toSigned32(result);
+        const overflow = ((sx >= 0 && sy >= 0 && sr < 0) || (sx < 0 && sy < 0 && sr >= 0)) ? 1 : 0;
+        return { result, carryOut, overflow };
+      }
+
+      function evaluateCondition(cond, flags) {
+        switch (cond) {
+          case 'AL': return true;
+          case 'EQ': return flags.Z === 1;
+          case 'NE': return flags.Z === 0;
+          case 'CS':
+          case 'HS': return flags.C === 1;
+          case 'CC':
+          case 'LO': return flags.C === 0;
+          case 'MI': return flags.N === 1;
+          case 'PL': return flags.N === 0;
+          case 'VS': return flags.V === 1;
+          case 'VC': return flags.V === 0;
+          case 'HI': return flags.C === 1 && flags.Z === 0;
+          case 'LS': return flags.C === 0 || flags.Z === 1;
+          case 'GE': return flags.N === flags.V;
+          case 'LT': return flags.N !== flags.V;
+          case 'GT': return flags.Z === 0 && flags.N === flags.V;
+          case 'LE': return flags.Z === 1 || flags.N !== flags.V;
+          default: throw new Error(`Unsupported condition code: ${cond}`);
+        }
+      }
+
+      function renderResult(result) {
+        el.normalizedInstruction.textContent = result.normalized;
+        el.categoryTag.textContent = `Category: ${result.parsed.category}`;
+        el.conditionTag.textContent = `Condition: ${result.parsed.condition}`;
+        el.branchTag.textContent = result.parsed.type === 'branch'
+          ? `Branch: ${result.branchTaken ? 'Taken' : 'Not taken'}`
+          : 'Branch: Not applicable';
+
+        const value = result.resultValue === null || result.resultValue === undefined ? 0 : result.resultValue >>> 0;
+        el.resultHex.textContent = toHex32(value);
+        el.resultUnsigned.textContent = String(value >>> 0);
+        el.resultSigned.textContent = String(toSigned32(value));
+        el.resultDestination.textContent = result.destination;
+        el.resultBinary.textContent = formatBinary32(value);
+
+        renderRegisterTable(result.preRegs, result.postRegs);
+        renderFlagResults(result.preFlags, result.postFlags);
+        renderSteps(result.steps);
+      }
+
+      function renderRegisterTable(preRegs, postRegs) {
+        el.registerTableBody.innerHTML = '';
+        registerNames.forEach(name => {
+          const tr = document.createElement('tr');
+          const changed = (preRegs[name] >>> 0) !== (postRegs[name] >>> 0);
+          if (changed) tr.className = 'changed-row';
+          tr.innerHTML = `
+            <td class="mono">${name}</td>
+            <td>${aliases[name] || '—'}</td>
+            <td class="mono">${toHex32(preRegs[name])}</td>
+            <td class="mono">${toHex32(postRegs[name])}</td>
+            <td>${changed ? 'Yes' : 'No'}</td>
+          `;
+          el.registerTableBody.appendChild(tr);
+        });
+      }
+
+      function renderFlagResults(preFlags, postFlags) {
+        el.flagResults.innerHTML = '';
+        flagNames.forEach(flag => {
+          const changed = preFlags[flag] !== postFlags[flag];
+          const div = document.createElement('div');
+          div.className = `flag ${postFlags[flag] ? 'on' : ''} ${changed ? 'changed' : ''}`.trim();
+          div.innerHTML = `<strong>${flag}: ${postFlags[flag]}</strong><small>PRE ${preFlags[flag]} -> POST ${postFlags[flag]}</small>`;
+          el.flagResults.appendChild(div);
+        });
+      }
+
+      function renderSteps(steps) {
+        el.steps.innerHTML = '';
+        steps.forEach((html, index) => {
+          const div = document.createElement('div');
+          div.className = 'step';
+          div.innerHTML = `<strong>Step ${index + 1}.</strong> ${html}`;
+          el.steps.appendChild(div);
+        });
+      }
+
+      function showMessage(message, isError) {
+        el.messageBox.className = `message ${isError ? 'error' : 'success'}`;
+        el.messageBox.textContent = message;
+      }
+
+      function explainNZCV(postFlags, preFlags, result, shifterCarry, arithmetic, intro) {
+        const nExplain = `N becomes ${postFlags.N} because bit 31 of the result ${toHex32(result)} is ${postFlags.N}.`;
+        const zExplain = `Z becomes ${postFlags.Z} because the result is ${result === 0 ? '' : 'not '}zero.`;
+        const cExplain = arithmetic
+          ? `C becomes ${postFlags.C} based on ARM carry/borrow rules for arithmetic.`
+          : shifterCarry !== null
+            ? `C becomes ${postFlags.C} from the shifter carry-out.`
+            : `C stays ${postFlags.C} because no new carry-out was produced.`;
+        const vExplain = arithmetic
+          ? `V becomes ${postFlags.V} based on signed overflow detection.`
+          : `V stays ${postFlags.V} (previously ${preFlags.V}) because this operation does not compute signed overflow.`;
+        return `${intro} ${nExplain} ${zExplain} ${cExplain} ${vExplain}`;
+      }
+
+      function updateNZ(flags, value) {
+        flags.N = bitAt(value, 31);
+        flags.Z = (mask32(value) === 0) ? 1 : 0;
+      }
+
+      function suffixFromConditionAndS(cond, s) {
+        return `${cond === 'AL' ? '' : cond}${s ? 'S' : ''}`;
+      }
+
+      function formatOperand2(operand2) {
+        const base = operand2.kind === 'immediate' ? `#${toImmediateDisplay(operand2.value)}` : operand2.reg;
+        if (!operand2.shift) return base;
+        return operand2.shift.type === 'RRX'
+          ? `${base}, RRX`
+          : `${base}, ${operand2.shift.type} #${operand2.shift.amount}`;
+      }
+
+      function toImmediateDisplay(value) {
+        return value <= 9 ? String(value) : toHex32(value);
+      }
+
+      function parseHex32(input, label) {
+        const raw = String(input || '').trim();
+        if (raw === '') return 0;
+        const normalized = raw.toUpperCase().startsWith('0X') ? raw.slice(2) : raw;
+        if (!/^[0-9A-F]+$/i.test(normalized)) {
+          throw new Error(`${label}. Hex input must contain only 0-9 or A-F.`);
+        }
+        const value = Number.parseInt(normalized, 16);
+        if (!Number.isFinite(value)) throw new Error(`${label}.`);
+        return mask32(value);
+      }
+
+      function mask32(value) {
+        return value >>> 0;
+      }
+
+      function toHex32(value) {
+        return `0x${mask32(value).toString(16).toUpperCase().padStart(8, '0')}`;
+      }
+
+      function formatBinary32(value) {
+        const bits = mask32(value).toString(2).padStart(32, '0');
+        return bits.match(/.{1,8}/g).join(' ');
+      }
+
+      function toSigned32(value) {
+        return (mask32(value) | 0);
+      }
+
+      function bitAt(value, index) {
+        return (mask32(value) >>> index) & 1;
+      }
+
+      function cloneObject(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function step(text) {
+        return text;
+      }
+
+      function escapeHtml(value) {
+        return String(value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+    })();
+  </script>
+</body>
+</html>
